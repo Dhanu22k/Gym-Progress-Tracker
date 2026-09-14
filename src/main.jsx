@@ -116,6 +116,7 @@ function makeExercise(name, day, index) {
     sets: 3,
     reps: 12,
     notes: "",
+    imageUrl: "",
     updatedAt: nowIso(),
     history: [],
   };
@@ -133,7 +134,12 @@ function loadData() {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (!saved || typeof saved !== "object") return seedData();
     return DAYS.reduce((acc, day) => {
-      acc[day] = Array.isArray(saved[day]) ? saved[day] : [];
+      acc[day] = Array.isArray(saved[day])
+        ? saved[day].map((exercise) => ({
+            ...exercise,
+            imageUrl: exercise.imageUrl ?? "",
+          }))
+        : [];
       return acc;
     }, {});
   } catch {
@@ -227,6 +233,7 @@ function ExerciseForm({ initial, onSave, onDelete, onClose }) {
       sets: 3,
       reps: 12,
       notes: "",
+      imageUrl: "",
       history: [],
       updatedAt: nowIso(),
     },
@@ -246,6 +253,7 @@ function ExerciseForm({ initial, onSave, onDelete, onClose }) {
       sets: Math.max(0, Number(draft.sets) || 0),
       reps: Math.max(0, Number(draft.reps) || 0),
       notes: draft.notes.trim(),
+      imageUrl: (draft.imageUrl ?? "").trim(),
     });
   }
 
@@ -287,6 +295,28 @@ function ExerciseForm({ initial, onSave, onDelete, onClose }) {
           placeholder="Felt strong today, form cue, deload note..."
         />
       </label>
+      <div className="space-y-2">
+        <label className="block">
+          <span className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-200">
+            Reference Photo URL
+          </span>
+          <input
+            className="field"
+            value={draft.imageUrl ?? ""}
+            onChange={(event) => setField("imageUrl", event.target.value)}
+            placeholder="https://example.com/exercise-photo.jpg"
+          />
+        </label>
+        {draft.imageUrl && (
+          <button
+            type="button"
+            className="text-sm font-semibold text-red-600 underline-offset-4 hover:underline dark:text-red-300"
+            onClick={() => setField("imageUrl", "")}
+          >
+            Remove photo
+          </button>
+        )}
+      </div>
       <div className="flex gap-3 pb-2">
         {onDelete && (
           <button
@@ -346,9 +376,46 @@ function HistoryView({ exercise }) {
   );
 }
 
-function ExerciseCard({ exercise, onEdit, onHistory }) {
+function ExerciseDetailView({ exercise }) {
   return (
-    <article className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
+    <div className="space-y-4 p-4">
+      <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+        <div className="grid grid-cols-2 gap-3">
+          <Stat label="Weight" value={`${exercise.weight} kg`} />
+          <Stat label="Sets x Reps" value={`${exercise.sets} x ${exercise.reps}`} />
+        </div>
+      </div>
+
+      {exercise.imageUrl ? (
+        <div className="overflow-hidden rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-900">
+          <img
+            src={exercise.imageUrl}
+            alt={exercise.name}
+            className="h-72 w-full object-cover"
+            loading="lazy"
+          />
+        </div>
+      ) : (
+        <div className="rounded-md border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
+          No reference photo added for this exercise yet.
+        </div>
+      )}
+
+      {exercise.notes && (
+        <div className="rounded-md bg-amber-50 p-3 text-sm leading-relaxed text-amber-950 dark:bg-amber-400/10 dark:text-amber-100">
+          {exercise.notes}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ExerciseCard({ exercise, onOpen, onEdit, onHistory }) {
+  return (
+    <article
+      className="cursor-pointer rounded-lg border border-slate-200 bg-white p-4 shadow-sm transition hover:border-emerald-300 dark:border-slate-800 dark:bg-slate-900/80 dark:hover:border-emerald-700"
+      onClick={onOpen}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="break-words text-lg font-bold text-slate-950 dark:text-white">
@@ -359,10 +426,28 @@ function ExerciseCard({ exercise, onEdit, onHistory }) {
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
-          <button className="icon-button" type="button" onClick={onHistory} aria-label="History" title="History">
+          <button
+            className="icon-button"
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onHistory();
+            }}
+            aria-label="History"
+            title="History"
+          >
             <History size={19} />
           </button>
-          <button className="icon-button" type="button" onClick={onEdit} aria-label="Edit" title="Edit">
+          <button
+            className="icon-button"
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onEdit();
+            }}
+            aria-label="Edit"
+            title="Edit"
+          >
             <Edit3 size={19} />
           </button>
         </div>
@@ -371,6 +456,16 @@ function ExerciseCard({ exercise, onEdit, onHistory }) {
         <Stat label="Weight" value={`${exercise.weight} kg`} />
         <Stat label="Sets x Reps" value={`${exercise.sets} x ${exercise.reps}`} />
       </div>
+      {exercise.imageUrl && (
+        <div className="mt-4 overflow-hidden rounded-md border border-slate-200 dark:border-slate-700">
+          <img
+            src={exercise.imageUrl}
+            alt={exercise.name}
+            className="h-32 w-full object-cover"
+            loading="lazy"
+          />
+        </div>
+      )}
       {exercise.notes && (
         <p className="mt-4 rounded-md bg-amber-50 px-3 py-2 text-sm leading-relaxed text-amber-950 dark:bg-amber-400/10 dark:text-amber-100">
           {exercise.notes}
@@ -388,6 +483,7 @@ function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) || "dark");
   const [editing, setEditing] = useState(null);
   const [historyFor, setHistoryFor] = useState(null);
+  const [detailsFor, setDetailsFor] = useState(null);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -406,7 +502,37 @@ function App() {
     );
   }, [activeDay, data, query]);
 
+  const allExercises = useMemo(() => DAYS.flatMap((day) => data[day] ?? []), [data]);
+
   const totalSets = (data[activeDay] ?? []).reduce((sum, exercise) => sum + Number(exercise.sets || 0), 0);
+
+  const weeklyVolume = useMemo(
+    () =>
+      allExercises.reduce(
+        (sum, exercise) =>
+          sum + Number(exercise.weight || 0) * Number(exercise.sets || 0) * Number(exercise.reps || 0),
+        0,
+      ),
+    [allExercises],
+  );
+
+  const strongestExercise = useMemo(() => {
+    return allExercises.reduce((best, exercise) => {
+      if (!best || Number(exercise.weight || 0) > Number(best.weight || 0)) {
+        return exercise;
+      }
+      return best;
+    }, null);
+  }, [allExercises]);
+
+  const biggestGain = useMemo(() => {
+    return allExercises.reduce((best, exercise) => {
+      if (!exercise.history?.length) return best;
+      const latestEntry = exercise.history[0];
+      const delta = Number(latestEntry.next.weight || 0) - Number(latestEntry.old.weight || 0);
+      return delta > best ? delta : best;
+    }, 0);
+  }, [allExercises]);
 
   function saveExercise(nextExercise) {
     setData((prev) => {
@@ -462,6 +588,8 @@ function App() {
 
   const currentHistoryExercise =
     historyFor && (data[activeDay] ?? []).find((exercise) => exercise.id === historyFor.id);
+  const currentDetailExercise =
+    detailsFor && DAYS.flatMap((day) => data[day] ?? []).find((exercise) => exercise.id === detailsFor.id);
 
   return (
     <main className="min-h-screen bg-slate-100 text-slate-950 transition-colors dark:bg-slate-950 dark:text-white">
@@ -492,6 +620,30 @@ function App() {
           <Stat label="Total Sets" value={totalSets} />
           <Stat label="Day" value={activeDay.slice(0, 3)} />
           <Stat label="History" value={(data[activeDay] ?? []).reduce((sum, item) => sum + item.history.length, 0)} />
+        </section>
+
+        <section className="mt-5 rounded-xl border border-emerald-200/80 bg-emerald-50/80 p-4 shadow-sm dark:border-emerald-900/70 dark:bg-emerald-950/20">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-300">
+                Progress summary
+              </p>
+              <h2 className="mt-1 text-lg font-black text-slate-950 dark:text-white">
+                This week
+              </h2>
+            </div>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            <Stat label="Weekly Volume" value={`${Math.round(weeklyVolume)} kg`} />
+            <Stat
+              label="Heaviest Lift"
+              value={strongestExercise ? `${strongestExercise.weight} kg` : "No data"}
+            />
+            <Stat
+              label="Biggest Gain"
+              value={biggestGain > 0 ? `+${biggestGain} kg` : "No gain yet"}
+            />
+          </div>
         </section>
 
         <nav className="sticky top-0 z-20 -mx-4 mt-5 bg-slate-100/95 px-4 py-3 backdrop-blur dark:bg-slate-950/95 sm:static sm:-mx-0 sm:px-0">
@@ -538,6 +690,7 @@ function App() {
             <ExerciseCard
               key={exercise.id}
               exercise={exercise}
+              onOpen={() => setDetailsFor(exercise)}
               onEdit={() => setEditing(exercise)}
               onHistory={() => setHistoryFor(exercise)}
             />
@@ -571,6 +724,12 @@ function App() {
       {currentHistoryExercise && (
         <Modal title={`${currentHistoryExercise.name} History`} onClose={() => setHistoryFor(null)}>
           <HistoryView exercise={currentHistoryExercise} />
+        </Modal>
+      )}
+
+      {currentDetailExercise && (
+        <Modal title={currentDetailExercise.name} onClose={() => setDetailsFor(null)}>
+          <ExerciseDetailView exercise={currentDetailExercise} />
         </Modal>
       )}
 
