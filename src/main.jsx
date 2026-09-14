@@ -502,37 +502,7 @@ function App() {
     );
   }, [activeDay, data, query]);
 
-  const allExercises = useMemo(() => DAYS.flatMap((day) => data[day] ?? []), [data]);
-
   const totalSets = (data[activeDay] ?? []).reduce((sum, exercise) => sum + Number(exercise.sets || 0), 0);
-
-  const weeklyVolume = useMemo(
-    () =>
-      allExercises.reduce(
-        (sum, exercise) =>
-          sum + Number(exercise.weight || 0) * Number(exercise.sets || 0) * Number(exercise.reps || 0),
-        0,
-      ),
-    [allExercises],
-  );
-
-  const strongestExercise = useMemo(() => {
-    return allExercises.reduce((best, exercise) => {
-      if (!best || Number(exercise.weight || 0) > Number(best.weight || 0)) {
-        return exercise;
-      }
-      return best;
-    }, null);
-  }, [allExercises]);
-
-  const biggestGain = useMemo(() => {
-    return allExercises.reduce((best, exercise) => {
-      if (!exercise.history?.length) return best;
-      const latestEntry = exercise.history[0];
-      const delta = Number(latestEntry.next.weight || 0) - Number(latestEntry.old.weight || 0);
-      return delta > best ? delta : best;
-    }, 0);
-  }, [allExercises]);
 
   function saveExercise(nextExercise) {
     setData((prev) => {
@@ -620,30 +590,6 @@ function App() {
           <Stat label="Total Sets" value={totalSets} />
           <Stat label="Day" value={activeDay.slice(0, 3)} />
           <Stat label="History" value={(data[activeDay] ?? []).reduce((sum, item) => sum + item.history.length, 0)} />
-        </section>
-
-        <section className="mt-5 rounded-xl border border-emerald-200/80 bg-emerald-50/80 p-4 shadow-sm dark:border-emerald-900/70 dark:bg-emerald-950/20">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-300">
-                Progress summary
-              </p>
-              <h2 className="mt-1 text-lg font-black text-slate-950 dark:text-white">
-                This week
-              </h2>
-            </div>
-          </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            <Stat label="Weekly Volume" value={`${Math.round(weeklyVolume)} kg`} />
-            <Stat
-              label="Heaviest Lift"
-              value={strongestExercise ? `${strongestExercise.weight} kg` : "No data"}
-            />
-            <Stat
-              label="Biggest Gain"
-              value={biggestGain > 0 ? `+${biggestGain} kg` : "No gain yet"}
-            />
-          </div>
         </section>
 
         <nav className="sticky top-0 z-20 -mx-4 mt-5 bg-slate-100/95 px-4 py-3 backdrop-blur dark:bg-slate-950/95 sm:static sm:-mx-0 sm:px-0">
